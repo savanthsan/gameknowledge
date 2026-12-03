@@ -496,8 +496,15 @@
     }
 
     _bindInput() {
+      const isTypingTarget = (ev) => {
+        const el = ev && ev.target;
+        const tag = el && el.tagName ? el.tagName.toUpperCase() : "";
+        return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!(el && el.isContentEditable);
+      };
+
       global.addEventListener("keydown", (e) => {
-        if (this.modalOpen) return;
+        if (!this.running || this.modalOpen || isTypingTarget(e)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
         if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
           this.keys.add(k);
