@@ -1081,6 +1081,10 @@
     let activeDuel = null;
 
     function openDuelComposer(preselectOppId = null) {
+      if (global.innerWidth <= 960) {
+        sideLeaderboard.classList.add("hidden");
+        btnLeaderboardToggle.classList.remove("active-toggle");
+      }
       engine.modalOpen = true;
       const myUid = root.leaderboard.toUserId(engine.state.name);
       const peers = root.leaderboard.getSortedRoster(myUid).filter((r) => !r.isCurrentPlayer);
@@ -1161,6 +1165,10 @@
     });
 
     function startAcceptChallenge(ch) {
+      if (global.innerWidth <= 960) {
+        sideLeaderboard.classList.add("hidden");
+        btnLeaderboardToggle.classList.remove("active-toggle");
+      }
       engine.modalOpen = true;
       const questions = ch.questionIndices.map((i) => root.curriculum.REVISION_QUESTIONS[i]).filter(Boolean);
       activeDuel = {

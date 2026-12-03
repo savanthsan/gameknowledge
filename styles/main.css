@@ -998,6 +998,7 @@ button {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: 740px;
   text-align: center;
   padding: 12px 26px;
   border-radius: 14px;
@@ -1017,7 +1018,7 @@ button {
 
 .floor-banner h2 {
   margin: 3px 0;
-  font-size: 1.25rem;
+  font-size: 1.12rem;
 }
 
 .floor-banner p {
@@ -1976,11 +1977,21 @@ button {
   .modal-xl { height: 94dvh; }
   .modal-header {
     padding: 10px 12px;
-    gap: 8px;
+    gap: 10px;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .modal-header > div:first-child { flex: 1; min-width: 0; }
+  .modal-header .modal-close { flex-shrink: 0; }
+  .modal-header h2 { font-size: 1rem; }
+  .modal-footer { padding: 10px 12px; gap: 10px; }
+  .footer-note { font-size: 0.76rem; }
+  #viz-canvas { width: 100%; height: auto; }
+  #code-modal .modal-header {
     flex-wrap: wrap;
     align-items: flex-start;
+    gap: 8px;
   }
-  .modal-header h2 { font-size: 1rem; }
   .code-header-left { flex: 1 1 200px; min-width: 0; }
   .title-with-diff { flex-wrap: wrap; gap: 6px; }
   .code-header-actions {

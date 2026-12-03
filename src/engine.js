@@ -765,7 +765,7 @@
         ctx.fillStyle = floor.theme.carpetBorder;
         ctx.font = "bold 10px Inter, sans-serif";
         ctx.textAlign = "left";
-        ctx.fillText(z.label, z.x + 12, z.y + 18);
+        ctx.fillText(z.label, z.x + 12, z.y + z.h - 10);
       });
 
       // Office perimeter walls
