@@ -33,6 +33,7 @@
       this.modalOpen = false;
       this.running = false;
       this.lastTs = 0;
+      this.authToken = null;
       this.viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
 
       this._bindInput();
@@ -87,6 +88,24 @@
       return Object.values(profiles).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     }
 
+    _canUseApi() {
+      return (
+        typeof fetch === "function" &&
+        typeof location !== "undefined" &&
+        (location.protocol === "http:" || location.protocol === "https:")
+      );
+    }
+
+    _localHash(pw) {
+      let h = 2166136261;
+      const s = String(pw || "");
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
     getProfile(name) {
       const profiles = this._loadAllProfiles();
       return profiles[this._userKey(name)] || null;
@@ -127,12 +146,29 @@
 
       profiles[key] = existing;
       this._saveAllProfiles(profiles);
-      this._saveSession(key, this.state.building, inGame);
+      this._saveSession(key, this.state.building, inGame, this.authToken);
+
+      if (this._canUseApi() && this.authToken) {
+        fetch("/api/profile/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: key,
+            authToken: this.authToken,
+            name: existing.name,
+            gender: existing.gender,
+            lastBuilding: existing.lastBuilding,
+            duelWins: existing.duelWins,
+            duelLosses: existing.duelLosses,
+            buildings: existing.buildings
+          })
+        }).catch(() => {});
+      }
     }
 
-    _saveSession(userKey, building, inGame) {
+    _saveSession(userKey, building, inGame, authToken = null) {
       try {
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ userKey, building, inGame }));
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ userKey, building, inGame, authToken }));
       } catch {
         // Ignore
       }
@@ -159,6 +195,7 @@
         const profiles = this._loadAllProfiles();
         const profile = profiles[session.userKey];
         if (!profile) return null;
+        if (session.authToken) this.authToken = session.authToken;
         return { session, profile };
       } catch {
         return null;
@@ -174,6 +211,81 @@
         if ((b.unlockedFloor || 1) > highestFloor) highestFloor = b.unlockedFloor;
       });
       return { totalXp, highestFloor };
+    }
+
+    async checkAccountExists(name) {
+      const key = this._userKey(name);
+      const localProf = this.getProfile(name);
+      if (localProf && localProf.localPassHash) return true;
+      if (!this._canUseApi()) return Boolean(localProf);
+      try {
+        const res = await fetch(`/api/auth?id=${encodeURIComponent(key)}`);
+        if (!res.ok) return Boolean(localProf);
+        const data = await res.json();
+        return Boolean(data.exists);
+      } catch {
+        return Boolean(localProf);
+      }
+    }
+
+    async authenticateAndEnter(name, password, gender, buildingId) {
+      const cleanName = (name || "").trim() || "Engineer";
+      const key = this._userKey(cleanName);
+      const profiles = this._loadAllProfiles();
+      let profile = profiles[key] || null;
+
+      if (this._canUseApi()) {
+        try {
+          const res = await fetch("/api/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: cleanName, password, gender, building: buildingId })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            return { ok: false, error: data.error || "Authentication failed." };
+          }
+          this.authToken = data.authToken || null;
+          if (data.profile) {
+            // Merge cloud profile with any local buildings if local is newer/further
+            const cloudProf = data.profile;
+            if (!profile) {
+              profile = cloudProf;
+            } else {
+              profile.buildings = Object.assign({}, cloudProf.buildings || {}, profile.buildings || {});
+              profile.duelWins = Math.max(profile.duelWins || 0, cloudProf.duelWins || 0);
+              profile.duelLosses = Math.max(profile.duelLosses || 0, cloudProf.duelLosses || 0);
+            }
+            profile.localPassHash = this._localHash(password);
+            profiles[key] = profile;
+            this._saveAllProfiles(profiles);
+          }
+        } catch {
+          // Offline / static fallback checks local password hash below
+        }
+      }
+
+      if (profile && profile.localPassHash && !this.authToken) {
+        if (profile.localPassHash !== this._localHash(password)) {
+          return { ok: false, error: "Incorrect password for this username." };
+        }
+      } else if (!profile) {
+        profile = {
+          id: key,
+          name: cleanName,
+          gender,
+          lastBuilding: buildingId,
+          localPassHash: this._localHash(password),
+          duelWins: 0,
+          duelLosses: 0,
+          buildings: {}
+        };
+        profiles[key] = profile;
+        this._saveAllProfiles(profiles);
+      }
+
+      this.signInAndEnter(cleanName, gender, buildingId);
+      return { ok: true };
     }
 
     signInAndEnter(name, gender, buildingId) {
@@ -579,9 +691,30 @@
       ctx.fillRect(0, 0, cssW, cssH);
 
       const { width, height, wallThickness } = root.curriculum.WORLD;
-      const scale = Math.min((cssW - 16) / width, (cssH - 16) / height);
-      const offsetX = (cssW - width * scale) / 2;
-      const offsetY = (cssH - height * scale) / 2;
+      const fitScale = Math.min((cssW - 16) / width, (cssH - 16) / height);
+      let scale = fitScale;
+      let offsetX = (cssW - width * scale) / 2;
+      let offsetY = (cssH - height * scale) / 2;
+
+      // Mobile / narrow viewport: zoom in comfortably & smoothly follow the protagonist!
+      if (cssW < 760) {
+        scale = Math.max(fitScale, Math.min(1.02, cssW / 380));
+        const worldViewW = width * scale;
+        const worldViewH = height * scale;
+        if (worldViewW > cssW) {
+          const desiredX = cssW / 2 - this.player.x * scale;
+          offsetX = Math.min(8, Math.max(cssW - worldViewW - 8, desiredX));
+        } else {
+          offsetX = (cssW - worldViewW) / 2;
+        }
+        if (worldViewH > cssH) {
+          const desiredY = cssH / 2 - this.player.y * scale;
+          offsetY = Math.min(8, Math.max(cssH - worldViewH - 8, desiredY));
+        } else {
+          offsetY = (cssH - worldViewH) / 2;
+        }
+      }
+
       this.viewTransform = { scale, offsetX, offsetY };
 
       ctx.translate(offsetX, offsetY);

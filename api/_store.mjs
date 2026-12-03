@@ -1,12 +1,37 @@
 import fs from "node:fs";
+import crypto from "node:crypto";
 
 const TMP_PATH = "/tmp/algocampus-store.json";
-const STORE_KEY = "algocampus_live_store_v1";
+const STORE_KEY = "algocampus_live_store_v2";
 
 function getKvConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
   return url && token ? { url: url.replace(/\/$/, ""), token } : null;
+}
+
+export function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
+  const hash = crypto.scryptSync(String(password), salt, 32).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(":")) return false;
+  const [salt, origHash] = stored.split(":");
+  const cand = crypto.scryptSync(String(password), salt, 32).toString("hex");
+  return crypto.timingSafeEqual(Buffer.from(origHash, "hex"), Buffer.from(cand, "hex"));
+}
+
+export function signAuthToken(userId, storedHash) {
+  return crypto.createHmac("sha256", storedHash).update(userId).digest("hex");
+}
+
+function normalizeStore(parsed) {
+  return {
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
+    accounts: parsed.accounts && typeof parsed.accounts === "object" ? parsed.accounts : {}
+  };
 }
 
 export async function loadStore() {
@@ -20,10 +45,7 @@ export async function loadStore() {
         const data = await res.json();
         if (data && data.result) {
           const parsed = typeof data.result === "string" ? JSON.parse(data.result) : data.result;
-          return {
-            users: Array.isArray(parsed.users) ? parsed.users : [],
-            challenges: Array.isArray(parsed.challenges) ? parsed.challenges : []
-          };
+          return normalizeStore(parsed);
         }
       }
     } catch {
@@ -33,23 +55,16 @@ export async function loadStore() {
 
   try {
     if (fs.existsSync(TMP_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(TMP_PATH, "utf8"));
-      return {
-        users: Array.isArray(parsed.users) ? parsed.users : [],
-        challenges: Array.isArray(parsed.challenges) ? parsed.challenges : []
-      };
+      return normalizeStore(JSON.parse(fs.readFileSync(TMP_PATH, "utf8")));
     }
   } catch {
     // Ignore
   }
-  return { users: [], challenges: [] };
+  return { users: [], challenges: [], accounts: {} };
 }
 
 export async function saveStore(store) {
-  const clean = {
-    users: Array.isArray(store.users) ? store.users : [],
-    challenges: Array.isArray(store.challenges) ? store.challenges : []
-  };
+  const clean = normalizeStore(store);
 
   const kv = getKvConfig();
   if (kv) {

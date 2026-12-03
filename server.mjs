@@ -2,6 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { hashPassword, verifyPassword, signAuthToken } from "./api/_store.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,17 +25,17 @@ function loadStore() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(STORE_PATH)) {
-      return { users: [], challenges: [], profiles: {} };
+      return { users: [], challenges: [], accounts: {} };
     }
     const raw = fs.readFileSync(STORE_PATH, "utf8");
     const parsed = JSON.parse(raw);
     return {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
-      profiles: parsed.profiles && typeof parsed.profiles === "object" ? parsed.profiles : {}
+      accounts: parsed.accounts && typeof parsed.accounts === "object" ? parsed.accounts : {}
     };
   } catch {
-    return { users: [], challenges: [], profiles: {} };
+    return { users: [], challenges: [], accounts: {} };
   }
 }
 
@@ -107,6 +108,70 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && urlPath === "/api/leaderboard") {
       const store = loadStore();
       return sendJson(res, 200, { users: store.users, challenges: store.challenges });
+    }
+
+    if (req.method === "GET" && urlPath === "/api/auth") {
+      const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+      const id = (urlObj.searchParams.get("id") || "").trim().toLowerCase();
+      const store = loadStore();
+      return sendJson(res, 200, { exists: Boolean(id && store.accounts[id]) });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/auth") {
+      const data = await readBody(req);
+      const name = String(data.name || "").trim();
+      const password = String(data.password || "");
+      if (!name || password.length < 4) {
+        return sendJson(res, 400, { error: "Enter a username and a password (at least 4 characters)." });
+      }
+      const userId = name.toLowerCase().replace(/[^a-z0-9]/g, "_") || "engineer";
+      const store = loadStore();
+      const existing = store.accounts[userId];
+      if (existing) {
+        if (!verifyPassword(password, existing.passHash)) {
+          return sendJson(res, 401, { error: "Incorrect password for this username." });
+        }
+        const authToken = signAuthToken(userId, existing.passHash);
+        const { passHash, ...safeProfile } = existing;
+        return sendJson(res, 200, { ok: true, isNew: false, authToken, profile: safeProfile });
+      }
+      const passHash = hashPassword(password);
+      const newAccount = {
+        id: userId,
+        name,
+        passHash,
+        gender: data.gender === "girl" ? "girl" : "boy",
+        lastBuilding: data.building || "java",
+        duelWins: 0,
+        duelLosses: 0,
+        buildings: {},
+        updatedAt: Date.now()
+      };
+      store.accounts[userId] = newAccount;
+      saveStore(store);
+      const authToken = signAuthToken(userId, passHash);
+      const { passHash: _omit, ...safeProfile } = newAccount;
+      return sendJson(res, 200, { ok: true, isNew: true, authToken, profile: safeProfile });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/profile/save") {
+      const data = await readBody(req);
+      const userId = String(data.id || "");
+      const authToken = String(data.authToken || "");
+      const store = loadStore();
+      const account = store.accounts[userId];
+      if (!account || !authToken || signAuthToken(userId, account.passHash) !== authToken) {
+        return sendJson(res, 401, { error: "Unauthorized" });
+      }
+      account.name = String(data.name || account.name).slice(0, 24);
+      account.gender = data.gender === "girl" ? "girl" : "boy";
+      account.lastBuilding = data.lastBuilding || account.lastBuilding;
+      account.duelWins = Math.max(Number(data.duelWins || 0), account.duelWins || 0);
+      account.duelLosses = Math.max(Number(data.duelLosses || 0), account.duelLosses || 0);
+      if (data.buildings && typeof data.buildings === "object") account.buildings = data.buildings;
+      account.updatedAt = Date.now();
+      saveStore(store);
+      return sendJson(res, 200, { ok: true });
     }
 
     if (req.method === "POST" && urlPath === "/api/users/sync") {

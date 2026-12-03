@@ -35,10 +35,15 @@
           <div class="card-kicker">1. ENGINEER SIGN-IN</div>
           <label class="ink-field">
             <span>Engineer Name / Handle</span>
-            <input id="player-name-input" type="text" maxlength="18" placeholder="Enter your name..." autocomplete="off" />
+            <input id="player-name-input" type="text" maxlength="18" placeholder="Enter your name..." autocomplete="username" />
           </label>
+          <label class="ink-field">
+            <span>Password / Secret PIN (Cross-Device Login)</span>
+            <input id="player-password-input" type="password" maxlength="32" placeholder="Min 4 characters..." autocomplete="current-password" />
+          </label>
+          <p class="signin-error hidden" id="signin-error"></p>
           <p class="signin-note" id="signin-status-note">
-            Your progress saves automatically per building and survives hard refreshes.
+            New here? Set a password to lock your handle and sync progress across devices.
           </p>
           <div id="existing-profiles-row" class="existing-profiles hidden">
             <span class="mini-label">Saved Engineers on this device:</span>
@@ -240,21 +245,11 @@
           </div>
         </div>
 
-        <!-- Controls Legend & Touch D-Pad -->
+        <!-- Controls Legend -->
         <div class="controls-hint">
           <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Walk</span>
           <span><kbd>E</kbd> / <kbd>Space</kbd> Interact</span>
           <span>Click floor to move</span>
-        </div>
-
-        <div class="mobile-controls" aria-hidden="true">
-          <div class="dpad">
-            <button class="dpad-btn up" data-dir="up">▲</button>
-            <button class="dpad-btn left" data-dir="left">◀</button>
-            <button class="dpad-btn center" id="mobile-interact">E</button>
-            <button class="dpad-btn right" data-dir="right">▶</button>
-            <button class="dpad-btn down" data-dir="down">▼</button>
-          </div>
         </div>
       </main>
 
@@ -265,7 +260,10 @@
             <span class="card-kicker">LIVE ENGINEERS</span>
             <h3>Leaderboard</h3>
           </div>
-          <button class="btn-tactile btn-sm" id="btn-open-challenge-composer">⚔️ Challenge</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="btn-tactile btn-sm" id="btn-open-challenge-composer">⚔️ Challenge</button>
+            <button class="modal-close mobile-only-close" id="close-side-leaderboard" aria-label="Close Ranks">✕</button>
+          </div>
         </div>
 
         <div class="my-standing-card">
@@ -287,6 +285,21 @@
           <div class="history-empty">No other engineers signed in yet — invite teammates or sign in with another handle to compete!</div>
         </div>
       </aside>
+    </div>
+
+    <!-- Dedicated Mobile Bottom Controls Bar (never blocks canvas) -->
+    <div class="mobile-controls" id="mobile-controls-bar" aria-label="Touch controls">
+      <div class="dpad">
+        <button class="dpad-btn up" data-dir="up" aria-label="Walk Up">▲</button>
+        <button class="dpad-btn left" data-dir="left" aria-label="Walk Left">◀</button>
+        <button class="dpad-btn center-dot" aria-hidden="true">•</button>
+        <button class="dpad-btn right" data-dir="right" aria-label="Walk Right">▶</button>
+        <button class="dpad-btn down" data-dir="down" aria-label="Walk Down">▼</button>
+      </div>
+      <div class="mobile-action-col">
+        <div class="mobile-quest-line" id="mobile-quest-line">Logic 0/1 · Solved 0/1</div>
+        <button class="btn-tactile mobile-interact-btn" id="mobile-interact" disabled>Walk near station...</button>
+      </div>
     </div>
   </section>
 
@@ -392,7 +405,12 @@
         </div>
       </header>
 
-      <div class="code-workspace">
+      <div class="mobile-code-tabs" id="mobile-code-tabs">
+        <button type="button" class="m-tab-btn active" data-pane="problem">📄 Problem</button>
+        <button type="button" class="m-tab-btn" data-pane="editor">💻 Code &amp; Tests</button>
+      </div>
+
+      <div class="code-workspace" id="code-workspace" data-active-pane="problem">
         <div class="problem-pane">
           <div class="problem-desc" id="code-desc"></div>
           <div class="problem-examples" id="code-examples"></div>

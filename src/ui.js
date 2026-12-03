@@ -19,7 +19,12 @@
     const previewBoy = document.getElementById("preview-boy");
     const previewGirl = document.getElementById("preview-girl");
     const nameInput = document.getElementById("player-name-input");
+    const passwordInput = document.getElementById("player-password-input");
+    const signinError = document.getElementById("signin-error");
     const signinNote = document.getElementById("signin-status-note");
+    const mobileInteractBtn = document.getElementById("mobile-interact");
+    const mobileQuestLine = document.getElementById("mobile-quest-line");
+    const codeWorkspace = document.getElementById("code-workspace");
     const existingProfilesRow = document.getElementById("existing-profiles-row");
     const existingProfilesChips = document.getElementById("existing-profiles-chips");
     const buildingCards = Array.from(document.querySelectorAll(".building-card"));
@@ -130,8 +135,16 @@
               : `Elevator Locked (${prog.readCount}/${prog.totalLogics} Logic · ${prog.solvedCount}/${prog.totalChallenges} Solved)`;
           }
           interactToast.classList.remove("hidden");
+          if (mobileInteractBtn) {
+            mobileInteractBtn.disabled = false;
+            mobileInteractBtn.textContent = `⚡ ${interactLabel.textContent}`;
+          }
         } else {
           interactToast.classList.add("hidden");
+          if (mobileInteractBtn) {
+            mobileInteractBtn.disabled = true;
+            mobileInteractBtn.textContent = "Walk near station...";
+          }
         }
 
         if (npc && !engine.modalOpen) {
@@ -180,11 +193,14 @@
 
     function refreshLaunchButton() {
       const name = nameInput.value.trim();
+      const pw = passwordInput ? passwordInput.value : "";
       const bMeta = selectedBuilding ? root.curriculum.BUILDINGS[selectedBuilding] : null;
-      if (!name || !selectedGender || !bMeta) {
+      if (!name || pw.length < 4 || !selectedGender || !bMeta) {
         startBtn.disabled = true;
         startBtnText.textContent = !name
           ? "Enter Your Engineer Name"
+          : pw.length < 4
+          ? "Enter Password (4+ chars)"
           : !selectedGender
           ? "Select Boy or Girl Protagonist"
           : "Select One of the 4 Language Buildings";
@@ -198,14 +214,25 @@
       }
     }
 
-    function refreshProfileBadges() {
+    let nameCheckTimer = null;
+    async function refreshProfileBadges() {
       const name = nameInput.value.trim();
       const prof = name ? engine.getProfile(name) : null;
       if (prof) {
         const totals = engine.getTotalProfileStats(prof);
-        signinNote.textContent = `Welcome back, ${prof.name}! Total XP: ${totals.totalXp} · Highest Floor: ${totals.highestFloor}. Progress restores automatically on refresh.`;
+        signinNote.textContent = `Welcome back, ${prof.name}! Enter your password to sign in (Total XP: ${totals.totalXp}).`;
+      } else if (name.length >= 2) {
+        signinNote.textContent = "Checking engineer handle...";
+        clearTimeout(nameCheckTimer);
+        nameCheckTimer = setTimeout(async () => {
+          const exists = await engine.checkAccountExists(name);
+          if (nameInput.value.trim() !== name) return;
+          signinNote.textContent = exists
+            ? `Account "${name}" exists! Enter your password to load your saved progress on this device.`
+            : `New handle "${name}"! Choose a password (4+ chars) to protect your account across devices.`;
+        }, 250);
       } else {
-        signinNote.textContent = "Your progress saves automatically per building and survives hard refreshes.";
+        signinNote.textContent = "New here? Set a password to lock your handle and sync progress across devices.";
       }
 
       Object.keys(root.curriculum.BUILDINGS).forEach((bId) => {
@@ -252,9 +279,16 @@
       card.addEventListener("click", () => chooseBuilding(card.dataset.building));
     });
     nameInput.addEventListener("input", () => {
+      if (signinError) signinError.classList.add("hidden");
       refreshProfileBadges();
       refreshLaunchButton();
     });
+    if (passwordInput) {
+      passwordInput.addEventListener("input", () => {
+        if (signinError) signinError.classList.add("hidden");
+        refreshLaunchButton();
+      });
+    }
 
     function renderCampusPreviews(ts) {
       if (!selectScreen.classList.contains("active")) return;
@@ -285,19 +319,44 @@
       requestAnimationFrame(renderCampusPreviews);
     }
 
-    startBtn.addEventListener("click", () => {
+    startBtn.addEventListener("click", async () => {
       const name = nameInput.value.trim();
-      if (!name || !selectedGender || !selectedBuilding) return;
-      enterGame(name, selectedGender, selectedBuilding);
+      const password = passwordInput ? passwordInput.value : "";
+      if (!name || password.length < 4 || !selectedGender || !selectedBuilding) return;
+
+      startBtn.disabled = true;
+      startBtnText.textContent = "Verifying account...";
+      if (signinError) signinError.classList.add("hidden");
+
+      const auth = await engine.authenticateAndEnter(name, password, selectedGender, selectedBuilding);
+      if (!auth.ok) {
+        if (signinError) {
+          signinError.textContent = auth.error || "Incorrect password.";
+          signinError.classList.remove("hidden");
+        }
+        root.audio.fail();
+        refreshLaunchButton();
+        return;
+      }
+
+      launchIntoGameScreen();
     });
 
-    function enterGame(name, gender, buildingId) {
+    function launchIntoGameScreen() {
       selectScreen.classList.remove("active");
       gameScreen.classList.add("active");
-      engine.signInAndEnter(name, gender, buildingId);
+      if (global.innerWidth <= 960) {
+        sideLeaderboard.classList.add("hidden");
+        btnLeaderboardToggle.classList.remove("active-toggle");
+      }
       drawHudAvatar();
       updateHud();
       engine.start();
+    }
+
+    function enterGame(name, gender, buildingId) {
+      engine.signInAndEnter(name, gender, buildingId);
+      launchIntoGameScreen();
     }
 
     // ==================== HARD-REFRESH AUTO-RESTORE ====================
@@ -360,10 +419,17 @@
 
       if (floor.isPromotion) {
         hudLogicCount.textContent = prog.elevatorUnlocked ? "Passed" : "Exam";
-        hudSolveCount.textContent = prog.elevatorUnlocked ? "7+/10" : "0/1";
+        hudSolveCount.textContent = prog.elevatorUnlocked ? "4+/5" : "0/1";
       } else {
         hudLogicCount.textContent = `${prog.readCount}/${prog.totalLogics}`;
         hudSolveCount.textContent = `${prog.solvedCount}/${prog.totalChallenges}`;
+      }
+      if (mobileQuestLine) {
+        mobileQuestLine.textContent = floor.isPromotion
+          ? prog.elevatorUnlocked
+            ? "Exam Passed ✓ · Take Elevator"
+            : "Walk to Podium · Rapid Revision"
+          : `Logic ${prog.readCount}/${prog.totalLogics} · Solved ${prog.solvedCount}/${prog.totalChallenges}`;
       }
       questLogic.classList.toggle("done", prog.readCount === prog.totalLogics);
       questSolve.classList.toggle("done", prog.solvedCount === prog.totalChallenges);
@@ -557,9 +623,23 @@
       consoleSummary.className = "console-summary";
       testResultsList.innerHTML = '<div class="console-placeholder">All visible and hidden edge-case tests will appear here.</div>';
 
+      if (codeWorkspace) codeWorkspace.dataset.activePane = "problem";
+      document.querySelectorAll(".m-tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.pane === "problem");
+      });
       codeModal.classList.remove("hidden");
-      codeEditor.focus();
+      if (global.innerWidth > 768) codeEditor.focus();
     }
+
+    document.querySelectorAll(".m-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pane = btn.dataset.pane;
+        if (codeWorkspace) codeWorkspace.dataset.activePane = pane;
+        document.querySelectorAll(".m-tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.pane === pane);
+        });
+      });
+    });
 
     function closeCodeModal() {
       if (activeChallenge) {
@@ -893,6 +973,13 @@
       sideLeaderboard.classList.toggle("hidden");
       btnLeaderboardToggle.classList.toggle("active-toggle", !sideLeaderboard.classList.contains("hidden"));
     });
+    const closeSideBtn = document.getElementById("close-side-leaderboard");
+    if (closeSideBtn) {
+      closeSideBtn.addEventListener("click", () => {
+        sideLeaderboard.classList.add("hidden");
+        btnLeaderboardToggle.classList.remove("active-toggle");
+      });
+    }
 
     function renderLeaderboard(syncRemote = true) {
       if (!root.leaderboard) return;
@@ -1346,11 +1433,13 @@
     // Mobile D-pad
     document.querySelectorAll(".dpad-btn[data-dir]").forEach((btn) => {
       const dir = btn.dataset.dir;
-      btn.addEventListener("pointerdown", () => {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
         engine.dpadDir = dir;
         engine.moveTarget = null;
       });
       btn.addEventListener("pointerup", () => (engine.dpadDir = null));
+      btn.addEventListener("pointercancel", () => (engine.dpadDir = null));
       btn.addEventListener("pointerleave", () => (engine.dpadDir = null));
     });
     document.getElementById("mobile-interact").addEventListener("click", () => engine.triggerInteract());
