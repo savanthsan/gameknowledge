@@ -841,6 +841,163 @@
       });
       ctx.globalAlpha = 1;
 
+      const nextTarget = cssW < 760 ? this._getNextObjectiveStation(floor, prog) : null;
+      if (nextTarget && (!this.nearStation || this.nearStation.id !== nextTarget.station.id)) {
+        this._drawWorldTargetArrow(ctx, nextTarget, time);
+      }
+
+      ctx.restore();
+
+      if (nextTarget && (!this.nearStation || this.nearStation.id !== nextTarget.station.id)) {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        this._drawMobileEdgePointer(ctx, nextTarget, cssW, cssH, scale, offsetX, offsetY, time);
+        ctx.restore();
+      }
+    }
+
+    _getNextObjectiveStation(floor, prog) {
+      if (floor.isPromotion && !prog.elevatorUnlocked) {
+        const promo = floor.stations.find((s) => s.kind === "promotion");
+        return promo ? { station: promo, tag: "EXAM", color: "#be123c", bg: "#ffe4e6" } : null;
+      }
+
+      const pickNearest = (list) => {
+        if (!list.length) return null;
+        return list.slice().sort((a, b) => {
+          const da = Math.hypot(a.x + a.w / 2 - this.player.x, a.y + a.h / 2 - this.player.y);
+          const db = Math.hypot(b.x + b.w / 2 - this.player.x, b.y + b.h / 2 - this.player.y);
+          return da - db;
+        })[0];
+      };
+
+      const unreadLogic = pickNearest(
+        floor.stations.filter((s) => s.kind === "logic" && !this.state.readLogics.includes(s.id))
+      );
+      if (unreadLogic) {
+        return { station: unreadLogic, tag: "LOGIC", color: "#0284c7", bg: "#e0f2fe" };
+      }
+
+      const unsolvedChallenge = pickNearest(
+        floor.stations.filter((s) => s.kind === "challenge" && !this.state.solvedChallenges.includes(s.id))
+      );
+      if (unsolvedChallenge) {
+        return { station: unsolvedChallenge, tag: "CODE", color: "#15803d", bg: "#dcfce7" };
+      }
+
+      if (prog.elevatorUnlocked) {
+        const elev = floor.stations.find((s) => s.kind === "elevator");
+        if (elev) return { station: elev, tag: "ELEVATOR", color: "#d97706", bg: "#fef3c7" };
+      }
+      return null;
+    }
+
+    _drawWorldTargetArrow(ctx, targetInfo, time) {
+      const st = targetInfo.station;
+      const tx = st.x + st.w / 2;
+      const bob = Math.sin(time * 5.5) * 4;
+      const ty = st.y - 26 + bob;
+
+      ctx.save();
+      ctx.fillStyle = targetInfo.color;
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty + 11);
+      ctx.lineTo(tx - 9, ty - 4);
+      ctx.lineTo(tx - 3.5, ty - 4);
+      ctx.lineTo(tx - 3.5, ty - 13);
+      ctx.lineTo(tx + 3.5, ty - 13);
+      ctx.lineTo(tx + 3.5, ty - 4);
+      ctx.lineTo(tx + 9, ty - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawMobileEdgePointer(ctx, targetInfo, cssW, cssH, scale, offsetX, offsetY, time) {
+      const st = targetInfo.station;
+      const sx = (st.x + st.w / 2) * scale + offsetX;
+      const sy = (st.y + st.h / 2) * scale + offsetY;
+
+      // Only show the edge compass arrow when the objective station is off-screen or near edge
+      if (sx >= 32 && sx <= cssW - 32 && sy >= 54 && sy <= cssH - 32) {
+        return;
+      }
+
+      const cx = cssW / 2;
+      const cy = cssH / 2;
+      const vx = sx - cx;
+      const vy = sy - cy;
+      const angle = Math.atan2(vy, vx);
+
+      const minX = 32;
+      const maxX = cssW - 32;
+      const minY = 58;
+      const maxY = cssH - 34;
+
+      const tX = vx > 0 ? (maxX - cx) / vx : vx < 0 ? (minX - cx) / vx : Infinity;
+      const tY = vy > 0 ? (maxY - cy) / vy : vy < 0 ? (minY - cy) / vy : Infinity;
+      const t = Math.min(tX, tY);
+      const ax = Math.max(minX, Math.min(maxX, cx + vx * t));
+      const ay = Math.max(minY, Math.min(maxY, cy + vy * t));
+      const pulse = 1 + Math.sin(time * 6) * 0.08;
+
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.scale(pulse, pulse);
+
+      // Soft dark aura for contrast over bright walls
+      ctx.fillStyle = "rgba(28, 25, 23, 0.24)";
+      ctx.beginPath();
+      ctx.arc(0, 2, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Oriented directional circle
+      ctx.rotate(angle);
+      ctx.fillStyle = targetInfo.color;
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // White directional arrow inside circle pointing toward station
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-4, -6.5);
+      ctx.lineTo(-1.5, 0);
+      ctx.lineTo(-4, 6.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Crisp objective tag pill tucked cleanly beside/below the pointer inside bounds
+      ctx.save();
+      ctx.font = "900 10px Inter, system-ui, sans-serif";
+      const labelText = `NEXT: ${targetInfo.tag}`;
+      const pillW = Math.ceil(ctx.measureText(labelText).width) + 14;
+      const pillH = 19;
+      const rawPx = ax - Math.cos(angle) * 28;
+      const rawPy = ay > cssH - 64 ? ay - 26 : ay + 25;
+      const px = Math.max(pillW / 2 + 8, Math.min(cssW - pillW / 2 - 8, rawPx));
+      const py = Math.max(48, Math.min(cssH - 16, rawPy));
+
+      ctx.fillStyle = targetInfo.bg;
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(px - pillW / 2, py - pillH / 2, pillW, pillH, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#1c1917";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(labelText, px, py + 0.5);
       ctx.restore();
     }
   }
