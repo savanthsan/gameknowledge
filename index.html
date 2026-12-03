@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlgoCampus — 4-Tower DSA Adventure</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <!-- ==================== CAMPUS MENU & SIGN-IN SCREEN ==================== -->
+  <section id="char-select-screen" class="screen active">
+    <div class="campus-sky" aria-hidden="true">
+      <div class="cloud cloud-1"></div>
+      <div class="cloud cloud-2"></div>
+      <div class="cloud cloud-3"></div>
+    </div>
+
+    <div class="campus-shell">
+      <header class="campus-header">
+        <div class="campus-ribbon">ALGOCAMPUS · 4 LANGUAGE TOWERS · LIVE ENGINEER ROSTER</div>
+        <h1 class="campus-title">Pick Your Building &amp; Sign In</h1>
+        <p class="campus-subtitle">
+          Choose your programming tower—<strong>Java, Python, C, or C++</strong>—pick your character, and climb every office floor by mastering real DSA logic and code.
+        </p>
+      </header>
+
+      <!-- ROW 1: SIGN IN + CHARACTER GENDER SELECTION -->
+      <div class="onboarding-top">
+        <!-- Sign In Card -->
+        <div class="paper-card signin-card">
+          <div class="card-kicker">1. ENGINEER SIGN-IN</div>
+          <label class="ink-field">
+            <span>Engineer Name / Handle</span>
+            <input id="player-name-input" type="text" maxlength="18" placeholder="Enter your name..." autocomplete="off" />
+          </label>
+          <p class="signin-note" id="signin-status-note">
+            Your progress saves automatically per building and survives hard refreshes.
+          </p>
+          <div id="existing-profiles-row" class="existing-profiles hidden">
+            <span class="mini-label">Saved Engineers on this device:</span>
+            <div id="existing-profiles-chips" class="profile-chips"></div>
+          </div>
+        </div>
+
+        <!-- Boy / Girl Animated Picker -->
+        <div class="paper-card gender-picker-card">
+          <div class="card-kicker">2. SELECT PROTAGONIST</div>
+          <div class="gender-grid" role="radiogroup" aria-label="Select protagonist">
+            <button type="button" class="char-card" id="card-boy" data-gender="boy" aria-pressed="false">
+              <div class="char-stage boy-stage">
+                <canvas id="preview-boy" width="160" height="150"></canvas>
+                <span class="select-pill" id="pill-boy">READY!</span>
+              </div>
+              <div class="char-meta">
+                <strong>Boy Engineer</strong>
+                <span>Teal Hoodie &amp; Headset</span>
+              </div>
+            </button>
+
+            <button type="button" class="char-card" id="card-girl" data-gender="girl" aria-pressed="false">
+              <div class="char-stage girl-stage">
+                <canvas id="preview-girl" width="160" height="150"></canvas>
+                <span class="select-pill" id="pill-girl">READY!</span>
+              </div>
+              <div class="char-meta">
+                <strong>Girl Engineer</strong>
+                <span>Plum Blazer &amp; Gold Pin</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: 4 LANGUAGE BUILDINGS -->
+      <div class="buildings-section">
+        <div class="section-head-row">
+          <span class="card-kicker">3. SELECT YOUR LANGUAGE BUILDING</span>
+          <span class="building-hint">Each tower features its own syntax, data structures, and compiler sandbox</span>
+        </div>
+        <div class="buildings-grid" role="radiogroup" aria-label="Select language building">
+          <button type="button" class="building-card b-java" data-building="java" aria-pressed="false">
+            <canvas class="building-art" id="bldg-art-java" width="190" height="120"></canvas>
+            <div class="bldg-info">
+              <div class="bldg-title-row">
+                <h3>Java Spire</h3>
+                <span class="lang-badge badge-java">JAVA</span>
+              </div>
+              <p><code>Solution</code> class, <code>HashMap</code>, <code>ArrayDeque</code> &amp; OOP nodes.</p>
+              <span class="bldg-progress" id="bldg-prog-java">Floor 1 · 0 XP</span>
+            </div>
+          </button>
+
+          <button type="button" class="building-card b-python" data-building="python" aria-pressed="false">
+            <canvas class="building-art" id="bldg-art-python" width="190" height="120"></canvas>
+            <div class="bldg-info">
+              <div class="bldg-title-row">
+                <h3>Python Tower</h3>
+                <span class="lang-badge badge-python">PYTHON</span>
+              </div>
+              <p>Expressive <code>def</code> functions, <code>dict</code>, <code>set</code> &amp; list slicing.</p>
+              <span class="bldg-progress" id="bldg-prog-python">Floor 1 · 0 XP</span>
+            </div>
+          </button>
+
+          <button type="button" class="building-card b-c" data-building="c" aria-pressed="false">
+            <canvas class="building-art" id="bldg-art-c" width="190" height="120"></canvas>
+            <div class="bldg-info">
+              <div class="bldg-title-row">
+                <h3>C Forge</h3>
+                <span class="lang-badge badge-c">C</span>
+              </div>
+              <p>Pointers, <code>struct ListNode*</code>, index arithmetic &amp; raw arrays.</p>
+              <span class="bldg-progress" id="bldg-prog-c">Floor 1 · 0 XP</span>
+            </div>
+          </button>
+
+          <button type="button" class="building-card b-cpp" data-building="cpp" aria-pressed="false">
+            <canvas class="building-art" id="bldg-art-cpp" width="190" height="120"></canvas>
+            <div class="bldg-info">
+              <div class="bldg-title-row">
+                <h3>C++ Citadel</h3>
+                <span class="lang-badge badge-cpp">C++</span>
+              </div>
+              <p>STL <code>vector</code>, <code>unordered_map</code>, <code>stack</code> &amp; <code>queue</code>.</p>
+              <span class="bldg-progress" id="bldg-prog-cpp">Floor 1 · 0 XP</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- LAUNCH BAR -->
+      <div class="launch-bar">
+        <button id="start-game-btn" class="btn-tactile btn-enter btn-lg" disabled>
+          <span id="start-btn-text">Enter Your Name, Character &amp; Building</span>
+          <span>→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN GAMEPLAY SCREEN ==================== -->
+  <section id="game-screen" class="screen">
+    <!-- Top Studio HUD -->
+    <header class="hud-bar">
+      <div class="hud-left">
+        <div class="avatar-chip">
+          <canvas id="hud-avatar" width="42" height="42"></canvas>
+          <div class="avatar-info">
+            <div class="avatar-top">
+              <strong id="hud-player-name">Alex</strong>
+              <span class="xp-badge" id="hud-xp">0 XP</span>
+            </div>
+            <span class="role-label" id="hud-rank">Junior Intern</span>
+          </div>
+        </div>
+
+        <div class="building-chip" id="hud-building-chip">
+          <span id="hud-building-name">Java Spire</span>
+        </div>
+
+        <div class="floor-pill">
+          <span class="floor-num" id="hud-floor-num">FLOOR 1 / 6</span>
+          <span class="floor-title" id="hud-floor-title">Arrays &amp; Two Pointers</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="quest-tracker" id="hud-quest-tracker">
+          <div class="quest-chip" id="quest-logic">
+            <span class="quest-dot"></span>
+            <span>Logic: <strong id="hud-logic-count">0/2</strong></span>
+          </div>
+          <div class="quest-chip" id="quest-solve">
+            <span class="quest-dot"></span>
+            <span>Solved: <strong id="hud-solve-count">0/2</strong></span>
+          </div>
+          <div class="quest-chip elevator-chip" id="quest-elevator">
+            <span class="quest-dot"></span>
+            <span id="hud-elevator-status">Elevator Locked</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn-hud" id="btn-tower-map" title="Open Elevator / Tower Floors">
+          <span>🏢</span> Floors
+        </button>
+        <button class="btn-hud" id="btn-handbook" title="Open Unlocked DSA Notes">
+          <span>📘</span> Notes
+        </button>
+        <button class="btn-hud active-toggle" id="btn-leaderboard-toggle" title="Toggle Live Leaderboard">
+          <span>🏆</span> Ranks
+        </button>
+        <button class="btn-hud" id="btn-sound" title="Toggle Sound FX">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button class="btn-hud" id="btn-switch-char" title="Campus Menu / Switch Building or Account">
+          <span>🚪</span> Campus
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Office Canvas + Live Side Leaderboard -->
+    <div class="game-body">
+      <main class="canvas-stage" id="canvas-stage">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Floating interaction prompt -->
+        <div id="interact-toast" class="interact-toast hidden">
+          <kbd>E</kbd>
+          <span id="interact-label">Inspect Station</span>
+        </div>
+
+        <!-- Mentor speech bubble overlay -->
+        <div id="npc-bubble" class="npc-bubble hidden">
+          <strong id="npc-name">Mentor</strong>
+          <p id="npc-text"></p>
+        </div>
+
+        <!-- Floor banner announcement -->
+        <div id="floor-banner" class="floor-banner hidden">
+          <span id="banner-kicker">FLOOR 1</span>
+          <h2 id="banner-title">Reception &amp; Foundations Lab</h2>
+          <p id="banner-sub">Arrays, Strings &amp; Two Pointers</p>
+        </div>
+
+        <!-- Elevator transition overlay -->
+        <div id="elevator-overlay" class="elevator-overlay hidden">
+          <div class="elevator-doors">
+            <div class="door door-left"></div>
+            <div class="door door-right"></div>
+          </div>
+          <div class="elevator-indicator">
+            <span class="elev-arrow">▲</span>
+            <span class="elev-floor" id="elev-target-label">GOING UP · FLOOR 2</span>
+          </div>
+        </div>
+
+        <!-- Controls Legend & Touch D-Pad -->
+        <div class="controls-hint">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Walk</span>
+          <span><kbd>E</kbd> / <kbd>Space</kbd> Interact</span>
+          <span>Click floor to move</span>
+        </div>
+
+        <div class="mobile-controls" aria-hidden="true">
+          <div class="dpad">
+            <button class="dpad-btn up" data-dir="up">▲</button>
+            <button class="dpad-btn left" data-dir="left">◀</button>
+            <button class="dpad-btn center" id="mobile-interact">E</button>
+            <button class="dpad-btn right" data-dir="right">▶</button>
+            <button class="dpad-btn down" data-dir="down">▼</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Side Leaderboard & Real User Challenges Panel -->
+      <aside id="side-leaderboard" class="side-panel">
+        <div class="side-header">
+          <div>
+            <span class="card-kicker">LIVE ENGINEERS</span>
+            <h3>Leaderboard</h3>
+          </div>
+          <button class="btn-tactile btn-sm" id="btn-open-challenge-composer">⚔️ Challenge</button>
+        </div>
+
+        <div class="my-standing-card">
+          <div>
+            <span class="standing-label">YOUR RANK</span>
+            <strong id="side-my-rank">#1</strong>
+          </div>
+          <div>
+            <span class="standing-label">DUEL RECORD</span>
+            <strong id="side-my-record">0W - 0L</strong>
+          </div>
+        </div>
+
+        <div class="side-section-label">SIGNED-IN USERS</div>
+        <div id="leaderboard-list" class="leaderboard-list"></div>
+
+        <div class="side-section-label">INCOMING &amp; SENT CHALLENGES</div>
+        <div id="challenge-history-list" class="challenge-history-list">
+          <div class="history-empty">No other engineers signed in yet — invite teammates or sign in with another handle to compete!</div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== DSA LOGIC READER MODAL ==================== -->
+  <div id="logic-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="logic-title">
+    <div class="modal-card modal-wide">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="logic-eyebrow">FLOOR 1 · DSA LOGIC STATION</span>
+          <h2 id="logic-title">Two Pointers Pattern</h2>
+        </div>
+        <button class="modal-close" id="close-logic-modal" aria-label="Close">✕</button>
+      </header>
+
+      <div class="logic-body">
+        <div class="logic-col-left">
+          <section class="logic-section">
+            <h3>Core Intuition</h3>
+            <p id="logic-intuition"></p>
+          </section>
+
+          <section class="logic-section">
+            <h3>When to Use It &amp; Mechanics</h3>
+            <ul id="logic-bullets" class="styled-list"></ul>
+          </section>
+
+          <div class="complexity-row">
+            <div class="complexity-box">
+              <span class="c-label">Time Complexity</span>
+              <strong id="logic-time">O(n)</strong>
+            </div>
+            <div class="complexity-box">
+              <span class="c-label">Space Complexity</span>
+              <strong id="logic-space">O(1)</strong>
+            </div>
+          </div>
+
+          <section class="logic-section">
+            <h3 id="logic-code-heading">Reusable Code Pattern</h3>
+            <pre class="code-snippet"><code id="logic-code"></code></pre>
+          </section>
+
+          <section class="logic-section pitfall-box">
+            <h3>Watch Out (Edge Cases)</h3>
+            <p id="logic-pitfall"></p>
+          </section>
+        </div>
+
+        <div class="logic-col-right">
+          <div class="visualizer-panel">
+            <div class="viz-header">
+              <div>
+                <span class="viz-tag">INTERACTIVE VISUALIZER</span>
+                <h4 id="viz-title">Step-by-Step Trace</h4>
+              </div>
+              <span class="viz-step-counter" id="viz-step-counter">Step 1 / 1</span>
+            </div>
+            <canvas id="viz-canvas" width="520" height="270"></canvas>
+            <p class="viz-caption" id="viz-caption"></p>
+            <div class="viz-controls">
+              <button class="btn-secondary btn-sm" id="viz-prev">◀ Prev</button>
+              <button class="btn-tactile btn-sm" id="viz-play">▶ Play</button>
+              <button class="btn-secondary btn-sm" id="viz-next">Next ▶</button>
+              <button class="btn-ghost btn-sm" id="viz-reset">↺ Reset</button>
+            </div>
+          </div>
+
+          <div class="quiz-panel" id="logic-quiz-panel">
+            <div class="quiz-header">
+              <span class="viz-tag">COMPREHENSION CHECK (+25 XP)</span>
+              <span class="quiz-status" id="quiz-status"></span>
+            </div>
+            <p class="quiz-question" id="quiz-question"></p>
+            <div class="quiz-options" id="quiz-options"></div>
+            <p class="quiz-feedback hidden" id="quiz-feedback"></p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <span class="footer-note" id="logic-read-status">Reading this station marks it complete for floor progress.</span>
+        <button class="btn-tactile" id="complete-logic-btn">Mark Logic Mastered ✓</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==================== CODING WORKSTATION MODAL ==================== -->
+  <div id="code-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="code-title">
+    <div class="modal-card modal-xl">
+      <header class="modal-header">
+        <div class="code-header-left">
+          <span class="modal-eyebrow" id="code-eyebrow">FLOOR 1 · CODING WORKSTATION</span>
+          <div class="title-with-diff">
+            <h2 id="code-title">Problem Title</h2>
+            <span class="diff-badge" id="code-diff">Easy</span>
+            <span class="lang-badge" id="code-lang-badge">JAVA</span>
+          </div>
+        </div>
+        <div class="code-header-actions">
+          <button class="btn-secondary btn-sm" id="btn-hint">💡 Hint</button>
+          <button class="btn-secondary btn-sm" id="btn-solution">👁 Solution</button>
+          <button class="modal-close" id="close-code-modal" aria-label="Close">✕</button>
+        </div>
+      </header>
+
+      <div class="code-workspace">
+        <div class="problem-pane">
+          <div class="problem-desc" id="code-desc"></div>
+          <div class="problem-examples" id="code-examples"></div>
+          <div class="problem-constraints">
+            <h4>Constraints &amp; Target Complexity</h4>
+            <ul id="code-constraints"></ul>
+          </div>
+
+          <div id="hint-box" class="callout-box hidden">
+            <strong>💡 Hint</strong>
+            <p id="hint-text"></p>
+          </div>
+
+          <div id="solution-box" class="callout-box solution-callout hidden">
+            <strong>✅ Reference Solution &amp; Explanation</strong>
+            <p id="solution-explain"></p>
+            <pre class="code-snippet"><code id="solution-code"></code></pre>
+            <button class="btn-secondary btn-sm" id="btn-load-solution">Load into Editor</button>
+          </div>
+        </div>
+
+        <div class="editor-pane">
+          <div class="editor-toolbar">
+            <span class="file-tab" id="code-fn-sig">Solution.java</span>
+            <div class="toolbar-btns">
+              <button class="btn-ghost btn-sm" id="btn-reset-code">↺ Reset Starter</button>
+              <button class="btn-tactile btn-sm" id="btn-run-tests">▶ Run &amp; Submit (Ctrl+Enter)</button>
+            </div>
+          </div>
+
+          <div class="editor-wrap">
+            <div class="line-numbers" id="line-numbers" aria-hidden="true">1</div>
+            <textarea id="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+          </div>
+
+          <div class="test-console">
+            <div class="console-header">
+              <span>Test Results</span>
+              <span id="console-summary" class="console-summary">Click "Run &amp; Submit" to verify your algorithm</span>
+            </div>
+            <div id="test-results-list" class="test-results-list">
+              <div class="console-placeholder">All visible and hidden edge-case tests will appear here.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FLOOR-UP CONGRATULATIONS MODAL ==================== -->
+  <div id="congrats-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-medium congrats-card">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="congrats-eyebrow">FLOOR PROMOTION</span>
+          <h2 id="congrats-title">Congratulations! Floor Unlocked!</h2>
+        </div>
+        <button class="modal-close" id="close-congrats-modal" aria-label="Close">✕</button>
+      </header>
+      <div class="victory-body">
+        <canvas id="congrats-canvas" width="240" height="170"></canvas>
+        <p id="congrats-message" class="congrats-msg"></p>
+        <div class="victory-stats" id="congrats-stats"></div>
+        <div class="victory-actions">
+          <button class="btn-tactile btn-lg" id="congrats-continue">Explore New Floor →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RAPID REVISION PROMOTION EXAM MODAL ==================== -->
+  <div id="promotion-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-medium promo-card">
+      <header class="modal-header promo-header">
+        <div>
+          <span class="modal-eyebrow promo-eyebrow">CRIMSON ASSESSMENT HALL · FLOORS 1–5 REVISION</span>
+          <h2>Rapid Revision Promotion Test</h2>
+        </div>
+        <button class="modal-close" id="close-promotion-modal" aria-label="Close">✕</button>
+      </header>
+      <div id="promo-body" class="promo-body">
+        <div class="promo-topbar">
+          <span id="promo-progress">Question 1 / 10</span>
+          <span class="promo-score-pill" id="promo-score-pill">Score: 0</span>
+          <span class="promo-timer" id="promo-timer">⏱ 90s</span>
+        </div>
+        <div class="promo-progress-track"><div id="promo-progress-bar" class="promo-progress-fill"></div></div>
+        <span class="promo-topic-tag" id="promo-topic-tag">Topic</span>
+        <h3 id="promo-question" class="promo-question"></h3>
+        <div id="promo-options" class="quiz-options"></div>
+        <p id="promo-feedback" class="quiz-feedback hidden"></p>
+        <div id="promo-result" class="promo-result hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PEER TOPIC CHALLENGE MODAL ==================== -->
+  <div id="duel-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-medium">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">PEER DSA CHALLENGE</span>
+          <h2 id="duel-modal-title">Send Topic Challenge</h2>
+        </div>
+        <button class="modal-close" id="close-duel-modal" aria-label="Close">✕</button>
+      </header>
+
+      <div id="duel-setup-view" class="duel-body">
+        <div id="duel-no-peers-msg" class="callout-box hidden">
+          <strong>Waiting for Live Engineers</strong>
+          <p>No other real users have joined on this browser yet. Have a friend sign in with their Engineer Name on the Campus Menu (or switch accounts to create a second player), and you can send live topic challenges back and forth!</p>
+        </div>
+
+        <div class="duel-field" id="duel-opp-wrap">
+          <label for="duel-opponent-select">Select Signed-In Engineer</label>
+          <select id="duel-opponent-select"></select>
+        </div>
+
+        <div class="duel-field">
+          <label>Select DSA Topic(s) of Choice</label>
+          <div id="duel-topic-grid" class="topic-pill-grid"></div>
+        </div>
+
+        <div class="duel-footer-cta">
+          <span class="footer-note">Complete your 4-question sprint to send the score to your peer!</span>
+          <button class="btn-tactile" id="btn-launch-duel">⚔️ Start &amp; Send Challenge</button>
+        </div>
+      </div>
+
+      <div id="duel-play-view" class="duel-body hidden">
+        <div class="duel-scoreboard">
+          <div class="duel-player-box">
+            <span id="duel-p1-name">You</span>
+            <strong id="duel-p1-score">0</strong>
+          </div>
+          <span class="duel-vs">VS</span>
+          <div class="duel-player-box opp">
+            <span id="duel-p2-name">Peer</span>
+            <strong id="duel-p2-score">Pending</strong>
+          </div>
+        </div>
+        <div class="promo-topbar">
+          <span id="duel-q-counter">Round 1 / 4</span>
+          <span id="duel-topics-summary" class="promo-topic-tag">Topics</span>
+        </div>
+        <h3 id="duel-question" class="promo-question"></h3>
+        <div id="duel-options" class="quiz-options"></div>
+        <p id="duel-feedback" class="quiz-feedback hidden"></p>
+        <div id="duel-result-banner" class="promo-result hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOWER MAP / FLOOR SELECT MODAL ==================== -->
+  <div id="tower-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-medium">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">BUILDING ELEVATOR DIRECTORY</span>
+          <h2>Select Office Floor</h2>
+        </div>
+        <button class="modal-close" id="close-tower-modal" aria-label="Close">✕</button>
+      </header>
+      <div id="tower-floors-list" class="tower-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== DSA HANDBOOK (NOTES) MODAL ==================== -->
+  <div id="handbook-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">ENGINEERING HANDBOOK</span>
+          <h2>Unlocked DSA Knowledge</h2>
+        </div>
+        <button class="modal-close" id="close-handbook-modal" aria-label="Close">✕</button>
+      </header>
+      <div id="handbook-content" class="handbook-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== GRADUATION / VICTORY MODAL ==================== -->
+  <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-medium victory-card">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">BUILDING MASTERED</span>
+          <h2>Principal DSA Architect!</h2>
+        </div>
+        <button class="modal-close" id="close-victory-modal" aria-label="Close">✕</button>
+      </header>
+      <div class="victory-body">
+        <canvas id="victory-canvas" width="220" height="190"></canvas>
+        <p id="victory-text">
+          Congratulations! You conquered every floor of this tower, mastered core data structures and algorithms, and solved every engineering challenge.
+        </p>
+        <div class="victory-stats" id="victory-stats"></div>
+        <div class="victory-actions">
+          <button class="btn-tactile" id="victory-continue">Continue Exploring Tower</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts loaded in clean dependency order (works over both http:// and file://) -->
+  <script src="src/audio.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/curriculum.js"></script>
+  <script src="src/lang_packs.js"></script>
+  <script src="src/visualizer.js"></script>
+  <script src="src/sandbox.js"></script>
+  <script src="src/engine.js"></script>
+  <script src="src/leaderboard.js"></script>
+  <script src="src/ui.js"></script>
+</body>
+</html>
