@@ -2,7 +2,6 @@
   "name": "algocampus-dsa-rpg",
   "version": "1.0.0",
   "description": "AlgoCampus — Interactive 42-level DSA Office RPG across Java, Python, C, and C++ with live leaderboard and topic challenges.",
-  "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test tests/curriculum.test.mjs"
